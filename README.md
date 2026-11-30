@@ -28,8 +28,6 @@ yarn add @adelant/react-mautic-forms
 # Using pnpm
 pnpm add @adelant/react-mautic-forms
 
-# Using bun
-bun add @adelant/react-mautic-forms
 ```
 
 ## Quick Start
@@ -526,4 +524,4 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ## Acknowledgements
 
 - Developed and maintained by [Adelant](https://adelant.com)
-- Built with [Bun](https://bun.sh) and TypeScript
+- Built with esbuild and TypeScript (Node.js only)

@@ -1,72 +1,37 @@
 import { readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { build } from "esbuild";
 
-process.env.NODE_ENV = "production";
-
-const externals = ["react-dom", "react", "next", "typescript"];
-const banner = '"use client"';
-const buildDefines = {
-  "process.env.NODE_ENV": '"production"',
-};
-
-const assertNoJsxDevRuntime = () => {
-  const bundlePaths = ["dist/index.js", "dist/index.cjs"];
-
-  for (const bundlePath of bundlePaths) {
-    const contents = readFileSync(bundlePath, "utf8");
-    if (contents.includes("jsxDEV") || contents.includes("react/jsx-dev-runtime")) {
-      throw new Error(
-        `Build emitted development JSX runtime in ${bundlePath}. Ensure production JSX transform is used.`,
-      );
-    }
-  }
+const externals = ["react", "react-dom", "react/jsx-runtime", "next", "next/*", "typescript"];
+const common = {
+  entryPoints: ["./src/index.ts"],
+  bundle: true,
+  minify: true,
+  jsx: "automatic",
+  jsxDev: false,
+  external: externals,
+  banner: { js: '"use client"' },
+  define: { "process.env.NODE_ENV": '"production"' },
+  platform: "neutral",
+  mainFields: ["module", "main"],
+  logLevel: "warning",
 };
 
 rmSync("dist", { recursive: true, force: true });
 
 console.log("Building ESM version...");
-const esmBuild = await Bun.build({
-  entrypoints: ["./src/index.ts"],
-  outdir: "dist",
-  format: "esm",
-  external: externals,
-  banner: banner,
-  define: buildDefines,
-  minify: true,
-});
-
-if (!esmBuild.success) {
-  throw new Error("ESM build failed");
-}
+await build({ ...common, format: "esm", outfile: "dist/index.js" });
 
 console.log("Building CJS version...");
-const cjsBuild = await Bun.build({
-  entrypoints: ["./src/index.ts"],
-  outdir: "dist",
-  naming: "[dir]/[name].cjs",
-  format: "cjs",
-  external: externals,
-  banner: banner,
-  define: buildDefines,
-  minify: true,
-});
+await build({ ...common, format: "cjs", outfile: "dist/index.cjs" });
 
-if (!cjsBuild.success) {
-  throw new Error("CJS build failed");
+for (const p of ["dist/index.js", "dist/index.cjs"]) {
+  const c = readFileSync(p, "utf8");
+  if (c.includes("jsxDEV") || c.includes("react/jsx-dev-runtime")) {
+    throw new Error(`Build emitted development JSX runtime in ${p}.`);
+  }
 }
-
-assertNoJsxDevRuntime();
 
 console.log("Generating TypeScript declarations...");
-const tsc = Bun.spawn({
-  cmd: ["bun", "x", "tsc", "--emitDeclarationOnly"],
-  stdout: "inherit",
-  stderr: "inherit",
-});
-
-const tscExitCode = await tsc.exited;
-
-if (tscExitCode !== 0) {
-  throw new Error(`Declaration build failed with exit code ${tscExitCode}`);
-}
-
+execFileSync("npx", ["tsc", "--emitDeclarationOnly"], { stdio: "inherit" });
 console.log("Build completed!");
